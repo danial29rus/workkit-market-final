@@ -206,7 +206,7 @@ h1 .direction{transform:translateY(-.35em);margin-left:.5rem}
 .showMd,.showMobile{display:none!important}
 
 /* ---------- Registration bonus ---------- */
-.registrationBonusWrap{margin-top:-1.15rem;position:relative;z-index:2}
+.registrationBonusWrap{padding-top:1.25rem;position:relative;z-index:2}
 .registrationBonus{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:1rem;padding:1.1rem 1.25rem;border-radius:var(--r-lg);background:linear-gradient(112deg,#5b5eea 0%,#7c4fd6 50%,#a34ccf 100%);color:#fff;box-shadow:0 18px 34px -20px rgba(99,102,241,.8);overflow:hidden;position:relative}
 .registrationBonus::after{content:'';position:absolute;width:16rem;height:16rem;border-radius:50%;right:10%;top:-12rem;background:rgba(255,255,255,.12);pointer-events:none}
 .registrationBonus>*{position:relative;z-index:1}
@@ -965,7 +965,7 @@ h1 .direction{transform:translateY(-.35em);margin-left:.5rem}
 @media (max-width:760px){
   :root{--header:3.75rem;--tabs:calc(4rem + env(safe-area-inset-bottom))}
   .container{width:calc(100% - 2rem)}
-  .registrationBonusWrap{margin-top:-.75rem}
+  .registrationBonusWrap{padding-top:.75rem}
   .registrationBonus{grid-template-columns:auto minmax(0,1fr);padding:1rem;gap:.8rem}
   .registrationBonus .btn{grid-column:1/-1;width:100%}
   .page{padding:1.5rem 0 3rem}
