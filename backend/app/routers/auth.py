@@ -41,7 +41,7 @@ def _award_registration_bonus(db: Session, customer: Customer) -> Decimal | None
     """Award a random welcome bonus exactly once, after the account becomes usable."""
     if customer.registration_bonus_awarded:
         return None
-    amount = Decimal(secrets.randbelow(141) + 10)
+    amount = Decimal(secrets.randbelow(90) + 10)
     customer.registration_bonus_awarded = True
     customer.bonus_balance = Decimal(customer.bonus_balance or 0) + amount
     db.add(BonusTransaction(customer_id=customer.id, amount=amount, kind='registration', description='Бонус за регистрацию'))

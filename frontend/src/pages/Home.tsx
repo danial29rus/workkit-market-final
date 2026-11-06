@@ -22,7 +22,7 @@ export default function Home(){
     {!user&&<section className="container registrationBonusWrap">
       <div className="registrationBonus">
         <span className="registrationBonusIcon"><GiftIcon size={25}/></span>
-        <div><span className="eyebrow">БОНУС ЗА РЕГИСТРАЦИЮ</span><h2>От 10 до 150 ₽ на баланс</h2><p>Создайте аккаунт — случайный бонус уже будет ждать в личном кабинете.</p></div>
+        <div><span className="eyebrow">БОНУС ЗА РЕГИСТРАЦИЮ</span><h2>От 10 до 99 ₽ на баланс</h2><p>Создайте аккаунт — случайный бонус уже будет ждать в личном кабинете.</p></div>
         <Link className="btn white" to="/login?mode=register">Получить бонус<ArrowRight size={17}/></Link>
       </div>
     </section>}
