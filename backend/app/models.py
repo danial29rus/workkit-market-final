@@ -65,6 +65,7 @@ class Customer(Base):
     external_id: Mapped[str | None] = mapped_column(String(200), nullable=True)
     external_source: Mapped[str | None] = mapped_column(String(80), nullable=True)
     bonus_balance: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal('0.00'))
+    registration_bonus_awarded: Mapped[bool] = mapped_column(Boolean, default=False)
     email_verified: Mapped[bool] = mapped_column(Boolean, default=True)
     verify_code_hash: Mapped[str | None] = mapped_column(String(128), nullable=True)
     verify_expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

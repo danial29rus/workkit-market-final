@@ -94,6 +94,7 @@ class TokenOut(BaseModel):
     access_token: str
     token_type: str = 'bearer'
     user: CustomerOut
+    registration_bonus: Decimal | None = None
 
 
 class OrderCreate(BaseModel):

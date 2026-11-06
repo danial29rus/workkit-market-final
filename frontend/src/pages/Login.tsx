@@ -25,7 +25,8 @@ export default function Login(){
   useEffect(()=>{if(cooldown<=0)return;const t=setTimeout(()=>setCooldown(c=>c-1),1000);return()=>clearTimeout(t)},[cooldown])
   function finish(data:AuthResponse,fresh:boolean){
     session.save(data)
-    toast({title:fresh?'Аккаунт создан':`С возвращением, ${data.user.full_name?.split(' ')[0]||'клиент'}!`,text:fresh?'Теперь можно оформлять заказы и копить бонусы.':undefined})
+    const bonus=data.registration_bonus&&Number(data.registration_bonus)>0?`${Number(data.registration_bonus).toLocaleString('ru-RU')} ₽ уже на балансе.`:undefined
+    toast({title:fresh?'Аккаунт создан':`С возвращением, ${data.user.full_name?.split(' ')[0]||'клиент'}!`,text:fresh?(bonus||'Теперь можно оформлять заказы и копить бонусы.'):undefined})
     nav(next,{replace:true})
   }
   async function verify(value=code){

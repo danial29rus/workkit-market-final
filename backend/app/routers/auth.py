@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import secrets
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -32,8 +33,19 @@ def _code_hash(email: str, code: str) -> str:
     return hmac.new(settings.jwt_secret.encode(), f'{email.lower()}:{code}'.encode(), hashlib.sha256).hexdigest()
 
 
-def _session(customer: Customer) -> dict:
-    return {'access_token': create_access_token(customer.id), 'user': user_dict(customer)}
+def _session(customer: Customer, registration_bonus: Decimal | None = None) -> dict:
+    return {'access_token': create_access_token(customer.id), 'user': user_dict(customer), 'registration_bonus': registration_bonus}
+
+
+def _award_registration_bonus(db: Session, customer: Customer) -> Decimal | None:
+    """Award a random welcome bonus exactly once, after the account becomes usable."""
+    if customer.registration_bonus_awarded:
+        return None
+    amount = Decimal(secrets.randbelow(141) + 10)
+    customer.registration_bonus_awarded = True
+    customer.bonus_balance = Decimal(customer.bonus_balance or 0) + amount
+    db.add(BonusTransaction(customer_id=customer.id, amount=amount, kind='registration', description='Бонус за регистрацию'))
+    return amount
 
 
 def _send_code(db: Session, customer: Customer, tasks: BackgroundTasks) -> int:
@@ -78,7 +90,10 @@ def register(payload: RegisterIn, tasks: BackgroundTasks, db: Session = Depends(
     db.commit()
     db.refresh(customer)
     if customer.email_verified:
-        return _session(customer)
+        bonus = _award_registration_bonus(db, customer)
+        db.commit()
+        db.refresh(customer)
+        return _session(customer, bonus)
     return _pending(customer, _send_code(db, customer, tasks))
 
 
@@ -118,9 +133,10 @@ def verify_email(payload: VerifyEmailIn, db: Session = Depends(get_db)):
     customer.verify_code_hash = None
     customer.verify_expires_at = None
     customer.verify_attempts = 0
+    bonus = _award_registration_bonus(db, customer)
     db.commit()
     db.refresh(customer)
-    return _session(customer)
+    return _session(customer, bonus)
 
 
 @router.post('/resend-code')

@@ -1,16 +1,17 @@
 import {useEffect} from 'react'
 import {Link,useLocation} from 'react-router-dom'
-import {ArrowRight,BadgePercent,BriefcaseBusiness,Check,ClipboardCheck,Gift,LifeBuoy,LockKeyhole,ShoppingBag,Sparkles,UserRound,WalletCards,Zap} from 'lucide-react'
+import {ArrowRight,BadgePercent,BriefcaseBusiness,Check,ClipboardCheck,Gift,GiftIcon,LifeBuoy,LockKeyhole,ShoppingBag,Sparkles,UserRound,WalletCards,Zap} from 'lucide-react'
 import ProductCard,{CardSkeleton,GiftBrandCard} from '../components/ProductCard'
 import BudgetCalculator from '../components/BudgetCalculator'
 import {GiftArt,Reveal} from '../components/ui'
 import {useSite} from '../site'
-import {useDocumentTitle,useProducts} from '../hooks'
+import {useDocumentTitle,useProducts,useUser} from '../hooks'
 import {GIFT_CATEGORY} from '../lib/format'
 
 export default function Home(){
   const site=useSite()
   const{products,loading}=useProducts()
+  const{user}=useUser()
   const location=useLocation()
   useDocumentTitle('')
   useEffect(()=>{if(location.hash==='#calculator')setTimeout(()=>document.getElementById('calculator')?.scrollIntoView({behavior:'smooth'}),200)},[location.hash])
@@ -45,6 +46,14 @@ export default function Home(){
         </div>
       </div>
     </section>
+
+    {!user&&<section className="container registrationBonusWrap">
+      <div className="registrationBonus">
+        <span className="registrationBonusIcon"><GiftIcon size={25}/></span>
+        <div><span className="eyebrow">БОНУС ЗА РЕГИСТРАЦИЮ</span><h2>От 10 до 150 ₽ на баланс</h2><p>Создайте аккаунт — случайный бонус уже будет ждать в личном кабинете.</p></div>
+        <Link className="btn white" to="/login?mode=register">Получить бонус<ArrowRight size={17}/></Link>
+      </div>
+    </section>}
 
     <section className="container section">
       <Reveal className="sectionHead center">
