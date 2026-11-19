@@ -53,7 +53,7 @@ export default function Checkout(){
         <section className="panel">
           <div className="panelHead"><h2><span className="stepNum">1</span>Заказчик</h2></div>
           {user?<div className="customerRow"><span className="avatar lg">{(user.full_name||user.email).slice(0,1).toUpperCase()}</span><div><b>{user.full_name||'Клиент'}</b><span>{user.email}{user.phone?` · ${user.phone}`:''}</span></div><Link className="link" to="/account?tab=profile">Изменить</Link></div>
-          :<div className="customerRow guest"><span className="avatar lg"><UserRound size={20}/></span><div><b>Войдите, чтобы оформить</b><span>Заказ сохранится в личном кабинете, а бонусы начислятся на ваш счёт.</span></div><Link className="btn primary" to={`/login?next=${encodeURIComponent(here)}`}><LogIn size={17}/>Войти</Link></div>}
+          :<div className="customerRow guest"><span className="avatar lg"><UserRound size={20}/></span><div><b>Войдите, чтобы оформить</b><span>Заказ сохранится в личном кабинете.</span></div><Link className="btn primary" to={`/login?next=${encodeURIComponent(here)}`}><LogIn size={17}/>Войти</Link></div>}
         </section>
         <section className="panel">
           <div className="panelHead"><h2><span className="stepNum">2</span>Скидки</h2></div>

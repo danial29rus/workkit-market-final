@@ -49,7 +49,7 @@ export function usePricing(basketKey:string,quoteFn:QuoteFn,subtotal:number,user
   }
   function removePromo(){setApplied(undefined);setError('')}
 
-  const current:OrderQuote=quote||{subtotal_amount:subtotal.toFixed(2),promo_code:null,promo_discount_amount:'0',bonus_spent_amount:'0',total_amount:subtotal.toFixed(2),bonus_earned_amount:(subtotal*.02).toFixed(2)}
+  const current:OrderQuote=quote||{subtotal_amount:subtotal.toFixed(2),promo_code:null,promo_discount_amount:'0',bonus_spent_amount:'0',total_amount:subtotal.toFixed(2),bonus_earned_amount:'0'}
   return{input,setInput,applied,apply,removePromo,useBonus,setUseBonus,balance,bonus,quote:current,error,setError,loading}
 }
 export type Pricing=ReturnType<typeof usePricing>
@@ -66,10 +66,10 @@ export function DiscountBox({p,user,loginNext}:{p:Pricing;user:User|null;loginNe
     {user
       ?<label className={`bonusToggle${p.balance<=0?' disabled':''}`}>
         <span className="bonusIcon"><WalletCards size={18}/></span>
-        <span className="bonusText"><b>Списать бонусы</b><small>{p.balance>0?`Доступно ${money(p.balance)} · 1 бонус = 1 ₽`:'Бонусов пока нет — начислим 2% за оплаченный заказ'}</small></span>
+        <span className="bonusText"><b>Списать бонусы</b><small>{p.balance>0?`Доступно ${money(p.balance)} · 1 бонус = 1 ₽`:'Бонусов пока нет'}</small></span>
         <input type="checkbox" className="switch" checked={p.useBonus} disabled={p.balance<=0} onChange={e=>p.setUseBonus(e.target.checked)}/>
       </label>
-      :<div className="bonusGuest"><WalletCards size={18}/><span><Link to={`/login?next=${encodeURIComponent(loginNext)}`}>Войдите</Link>, чтобы копить и списывать бонусы — 2% с каждого заказа.</span></div>}
+      :<div className="bonusGuest"><WalletCards size={18}/><span><Link to={`/login?next=${encodeURIComponent(loginNext)}`}>Войдите</Link>, чтобы списывать бонусы.</span></div>}
     {p.error&&<div className="formError" role="alert">{p.error}</div>}
   </div>
 }
@@ -81,6 +81,6 @@ export function Totals({p,count}:{p:Pricing;count?:number}){
     {Number(q.promo_discount_amount)>0&&<div className="minus"><span>Промокод {q.promo_code}</span><b>−{money(q.promo_discount_amount)}</b></div>}
     {Number(q.bonus_spent_amount)>0&&<div className="minus"><span>Бонусы</span><b>−{money(q.bonus_spent_amount)}</b></div>}
     <div className="grand"><span>К оплате</span><b key={q.total_amount} className="tick">{money(q.total_amount)}</b></div>
-    <div className="earn"><Check size={14}/>Начислим {money(q.bonus_earned_amount)} бонусами после оплаты</div>
+    {Number(q.bonus_earned_amount)>0&&<div className="earn"><Check size={14}/>Начислим {money(q.bonus_earned_amount)} бонусами после оплаты</div>}
   </div>
 }

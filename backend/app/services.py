@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session, selectinload
 from .models import BonusTransaction, Customer, Order, OrderItem, ProductVariant, PromoCode
 
 MONEY = Decimal('0.01')
-BONUS_RATE = Decimal('0.02')
+BONUS_RATE = Decimal('0.00')  # начисление бонусов за заказ отключено
 
 
 def currency(value: Decimal) -> Decimal:

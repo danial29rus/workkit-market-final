@@ -61,7 +61,7 @@ export default function Login(){
       <ul className="authBenefits">
         <li><span><PackageCheck size={20}/></span><div><b>Статусы заказов</b><small>Номер, сумма и этап исполнения каждого заказа</small></div></li>
         <li><span><Gift size={20}/></span><div><b>Коды подарочных карт</b><small>Появляются в заказе после подтверждения оплаты</small></div></li>
-        <li><span><WalletCards size={20}/></span><div><b>Бонусы 2%</b><small>Начисляем за оплаченные заказы и списываем при оформлении</small></div></li>
+        <li><span><WalletCards size={20}/></span><div><b>Бонусы за регистрацию</b><small>Списывайте их при оформлении заказа</small></div></li>
         <li><span><ShieldCheck size={20}/></span><div><b>Безопасность</b><small>Пароль хранится только в виде защищённого хэша</small></div></li>
       </ul>
     </section>

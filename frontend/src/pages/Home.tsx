@@ -38,7 +38,7 @@ export default function Home(){
             <Link className="btn primary lg" to="/catalog">{site.hero_cta}<ArrowRight size={18}/></Link>
             <Link className="btn ghost lg" to="/gift-cards"><Gift size={18}/>Подарочные карты</Link>
           </div>
-          <ul className="heroPoints"><li><Check size={16}/>Фиксированные цены</li><li><Check size={16}/>Статус заказа в кабинете</li><li><Check size={16}/>2% бонусами с заказа</li></ul>
+          <ul className="heroPoints"><li><Check size={16}/>Фиксированные цены</li><li><Check size={16}/>Статус заказа в кабинете</li><li><Check size={16}/>Бонусы за регистрацию</li></ul>
         </div>
         <div className="heroVisual" aria-hidden="true">
           <div className="hvOrder">

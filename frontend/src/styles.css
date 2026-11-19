@@ -1131,3 +1131,6 @@ svg.lucide[width="64"]{width:4rem;height:4rem}
 @media (min-width:2400px){html{font-size:21px}}
 @media (min-width:3000px){html{font-size:25px}}
 @media (min-width:3600px){html{font-size:29px}}
+.providerNotice{display:flex;align-items:center;justify-content:center;gap:.5rem;padding:.6rem 1rem;background:#fef3c7;color:#92400e;border-bottom:1px solid #fcd34d;font-size:.9rem;line-height:1.35;text-align:center}
+.providerNotice svg{flex-shrink:0}
+.providerNotice a{color:inherit;font-weight:700;text-decoration:underline}

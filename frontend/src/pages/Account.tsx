@@ -140,14 +140,14 @@ function Bonuses({user,items}:{user:User;items:BonusTransaction[]|null}){
   return <>
     <div className="bonusHero"><div><span>Бонусный баланс</span><b>{money(user.bonus_balance)}</b><small>1 бонус = 1 ₽. Списывайте при оформлении любого заказа.</small></div><WalletCards size={64} strokeWidth={1.2}/></div>
     <div className="infoGrid three">
-      <div><span className="infoIcon"><ArrowDownLeft size={20}/></span><b>Начисление</b><p>2% от суммы заказа после подтверждения оплаты.</p></div>
+      <div><span className="infoIcon"><ArrowDownLeft size={20}/></span><b>Начисление</b><p>Бонусы начисляются за регистрацию.</p></div>
       <div><span className="infoIcon"><ArrowUpRight size={20}/></span><b>Списание</b><p>Включите «Списать бонусы» в корзине или при оформлении заявки.</p></div>
       <div><span className="infoIcon"><RotateCcw size={20}/></span><b>Возврат</b><p>При отмене заказа списанные бонусы возвращаются на баланс.</p></div>
     </div>
     <div className="sectionHead compact"><h2>История операций</h2></div>
     {!items?<div className="stack">{[0,1,2].map(i=><Skeleton key={i} h={64} r={14}/>)}</div>
     :items.length?<div className="txList">{items.map(t=>{const plus=Number(t.amount)>0;return <div key={t.id}><span className={`txIcon ${plus?'plus':'minus'}`}>{plus?<ArrowDownLeft size={18}/>:<ArrowUpRight size={18}/>}</span><span className="grow"><b>{t.description}</b><small>{dateTime(t.created_at)}</small></span><b className={plus?'plus':'minus'}>{plus?'+':'−'}{money(Math.abs(Number(t.amount)))}</b></div>})}</div>
-    :<EmptyState icon={<WalletCards/>} title="Операций пока нет" text="Бонусы начисляются после оплаты заказа — 2% от суммы."/>}
+    :<EmptyState icon={<WalletCards/>} title="Операций пока нет" text="Бонусы начисляются за регистрацию."/>}
   </>
 }
 
