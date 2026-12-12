@@ -24,6 +24,7 @@ from app.models import Category, Customer, Product, ProductVariant
 from app.routers.admin import ADMIN_COOKIE, admin_signing_key
 from app.security import create_access_token, hash_password, verify_password
 from app.services import OrderService
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 logging.getLogger('httpx').setLevel(logging.WARNING)
 
 
@@ -124,6 +125,46 @@ class SecurityTests(unittest.TestCase):
 
     def test_long_password_rejected_before_hashing(self):
         self.assertEqual(self.client.post('/api/auth/login', json={'email': self.customer.email, 'password': 'x' * 129}).status_code, 422)
+
+    def test_nonfinite_inputs_return_422_without_echoing_input(self):
+        for value in ('NaN', 'Infinity', '-Infinity', '1e9999'):
+            for field in ('bonus_amount', 'variant_id', 'quantity'):
+                response = self.client.post('/api/orders/quote', content='{"variant_id":1,"' + field + '":' + value + '}',
+                                            headers={'Content-Type': 'application/json'})
+                self.assertEqual(response.status_code, 422)
+                self.assertNotIn('input', response.json()['detail'][0])
+                self.assertEqual(response.headers['cache-control'], 'no-store')
+
+    def test_validation_errors_do_not_echo_passwords(self):
+        password = 'private-password-' + 'x' * 128
+        response = self.client.post('/api/auth/login', json={'email': 'bad', 'password': password})
+        self.assertEqual(response.status_code, 422)
+        self.assertNotIn(password, response.text)
+
+    def test_quote_limit_is_shared_between_cart_and_single_item(self):
+        for i in range(60):
+            route = '/api/orders/quote' if i % 2 else '/api/orders/gift-cart/quote'
+            self.assertEqual(self.client.post(route, json={}).status_code, 422)
+        self.assertEqual(self.client.post('/api/orders/quote', json={}).status_code, 429)
+        self.assertEqual(self.client.post('/api/orders/gift-cart/quote', json={}).status_code, 429)
+
+    def test_order_and_payment_creation_are_limited(self):
+        for route in ('/api/orders', '/api/payments/orders/missing'):
+            for _ in range(10):
+                self.assertEqual(self.client.post(route, json={}).status_code, 401)
+            self.assertEqual(self.client.post(route, json={}).status_code, 429)
+
+    def test_forged_forwarded_ip_does_not_bypass_quote_limit(self):
+        # nginx appends the connection's true public address after supplied XFF.
+        proxied = TestClient(ProxyHeadersMiddleware(app, trusted_hosts='127.0.0.1,172.16.0.0/12'),
+                             client=('172.20.0.1', 12345), base_url='https://shop.example')
+        try:
+            for i in range(61):
+                response = proxied.post('/api/orders/quote', json={},
+                                        headers={'X-Forwarded-For': f'203.0.113.{i}, 154.81.136.232'})
+                self.assertEqual(response.status_code, 422 if i < 60 else 429)
+        finally:
+            proxied.close()
 
     def test_support_is_limited(self):
         for _ in range(20):

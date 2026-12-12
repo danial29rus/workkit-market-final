@@ -4,6 +4,7 @@ import time
 from collections import OrderedDict, deque
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
+from .config import settings
 
 
 class RateLimiter:
@@ -38,10 +39,17 @@ class SecurityMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request, call_next):
         path = request.url.path.rstrip('/')
+        route = path.removeprefix(settings.api_prefix)
         client = request.client.host if request.client else 'unknown'
-        admin = path.startswith('/api/admin/')
+        admin = route.startswith('/admin/')
         rules = []
         if request.method == 'POST':
+            if route in {'/orders/quote', '/orders/gift-cart/quote'}:
+                rules.append(('quote', 60, 60))
+            elif route in {'/orders', '/orders/gift-cart'}:
+                rules.append(('checkout', 10, 60))
+            elif route.startswith('/payments/orders/'):
+                rules.append(('payment', 10, 60))
             if path.endswith('/auth/register'):
                 rules.append(('register', 5, 3600))
             elif '/auth/' in path:
