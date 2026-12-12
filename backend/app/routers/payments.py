@@ -52,12 +52,14 @@ def pay_order(public_id: str, db: Session = Depends(get_db), customer: Customer 
 @router.post('/mulenpay/callback')
 async def mulenpay_callback(request: Request, token: str = '', db: Session = Depends(get_db)):
     """Optional webhook. Not required: orders are confirmed by polling too. The payload is unsigned, so it is re-checked via the API."""
-    if settings.mulenpay_callback_token and not hmac.compare_digest(token, settings.mulenpay_callback_token):
+    if not settings.mulenpay_callback_token or not hmac.compare_digest(token.encode(), settings.mulenpay_callback_token.encode()):
         raise HTTPException(403, 'forbidden')
     try:
         data = await request.json()
     except Exception:
         data = dict(await request.form())
+    if not isinstance(data, dict):
+        raise HTTPException(400, 'invalid_callback')
     payment_id = str(data.get('id') or '')
     uuid = str(data.get('uuid') or '')
     log.info('Mulen Pay callback: id=%s uuid=%s status=%s', payment_id, uuid, data.get('payment_status'))

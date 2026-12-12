@@ -2,7 +2,8 @@ import type {AdminSummary,AdminSupportTicket,AdminUser,AuthResponse,AuthResult,B
 import {ApiError} from './lib/errors'
 const API=import.meta.env.VITE_API_URL||'/api'
 const token=()=>localStorage.getItem('workkit_token')
-const adminToken=()=>localStorage.getItem('workkit_admin_token')||''
+// Remove the permanent admin secret left by older versions.
+localStorage.removeItem('workkit_admin_token')
 async function request<T>(path:string, init?:RequestInit):Promise<T>{
   const auth=token()
   let r:Response
@@ -20,7 +21,8 @@ async function request<T>(path:string, init?:RequestInit):Promise<T>{
   return r.json()
 }
 async function adminRequest<T>(path:string,init?:RequestInit):Promise<T>{
-  return request<T>(path,{...init,headers:{'X-Admin-Token':adminToken(),...(init?.headers||{})}})
+  try{return await request<T>(path,{...init,credentials:'same-origin'})}
+  catch(error){if(error instanceof ApiError&&error.status===401)window.dispatchEvent(new Event('workkit-admin-expired'));throw error}
 }
 function saveSession(data:AuthResponse){localStorage.setItem('workkit_token',data.access_token);saveUser(data.user)}
 function saveUser(user:User){localStorage.setItem('workkit_user',JSON.stringify(user));window.dispatchEvent(new Event('workkit-session'))}
@@ -31,7 +33,10 @@ export const session={
   saveUser,
   logout:()=>{localStorage.removeItem('workkit_token');localStorage.removeItem('workkit_user');window.dispatchEvent(new Event('workkit-session'))}
 }
-export const adminSession={token:adminToken,save:(value:string)=>localStorage.setItem('workkit_admin_token',value),logout:()=>localStorage.removeItem('workkit_admin_token')}
+export const adminSession={
+  login:(token:string)=>adminRequest<void>('/admin/session',{method:'POST',body:JSON.stringify({token})}),
+  logout:()=>adminRequest<void>('/admin/session',{method:'DELETE'})
+}
 
 // The catalog is shared by most pages: fetch it once and reuse it for a short while.
 let productsCache:{at:number;promise:Promise<Product[]>}|null=null

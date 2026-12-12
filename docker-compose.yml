@@ -28,6 +28,9 @@ services:
       ADMIN_TOKEN: ${ADMIN_TOKEN}
       JWT_SECRET: ${JWT_SECRET}
       ACCESS_TOKEN_MINUTES: ${ACCESS_TOKEN_MINUTES:-720}
+      ADMIN_SESSION_MINUTES: ${ADMIN_SESSION_MINUTES:-60}
+      # Only the internal reverse proxy can reach the API in this Compose setup.
+      FORWARDED_ALLOW_IPS: "*"
       MULENPAY_BASE_URL: ${MULENPAY_BASE_URL:-https://api.mulenpay.com/api}
       MULENPAY_API_KEY: ${MULENPAY_API_KEY:-}
       MULENPAY_SECRET_KEY: ${MULENPAY_SECRET_KEY:-}

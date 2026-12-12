@@ -1,6 +1,10 @@
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
-from fastapi import APIRouter, Depends, Header, HTTPException
+import hashlib
+import hmac
+import jwt
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 from ..config import settings
@@ -32,9 +36,53 @@ def sync_gift_card_price(variant: ProductVariant) -> None:
     ).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
 
 
-def require_admin(x_admin_token: str = Header(default='')):
-    if x_admin_token != settings.admin_token:
+ADMIN_COOKIE = 'workkit_admin_session'
+
+
+def admin_signing_key():
+    # Rotating either server secret invalidates all existing admin sessions.
+    return hmac.new(settings.jwt_secret.encode(), settings.admin_token.encode(), hashlib.sha256).digest()
+
+
+def check_admin_origin(request: Request):
+    if request.method not in {'GET', 'HEAD', 'OPTIONS'}:
+        if request.headers.get('origin') != settings.frontend_origin.rstrip('/'):
+            raise HTTPException(403, 'invalid_origin')
+
+
+def require_admin(request: Request):
+    check_admin_origin(request)
+    try:
+        payload = jwt.decode(request.cookies.get(ADMIN_COOKIE, ''), admin_signing_key(), algorithms=['HS256'],
+                             audience='workkit-admin', options={'require': ['exp', 'iat', 'sub', 'aud']})
+        if payload['sub'] != 'admin':
+            raise jwt.InvalidTokenError()
+    except jwt.PyJWTError:
         raise HTTPException(401, 'invalid_admin_token')
+
+
+class AdminLogin(BaseModel):
+    token: str = Field(min_length=1, max_length=1024)
+
+
+@router.post('/session', status_code=204)
+def create_admin_session(payload: AdminLogin, request: Request, response: Response):
+    check_admin_origin(request)
+    if not hmac.compare_digest(payload.token.encode(), settings.admin_token.encode()):
+        raise HTTPException(401, 'invalid_admin_token')
+    now = datetime.now(timezone.utc)
+    token = jwt.encode({'sub': 'admin', 'aud': 'workkit-admin', 'iat': now,
+                        'exp': now + timedelta(minutes=settings.admin_session_minutes)}, admin_signing_key(), algorithm='HS256')
+    response.set_cookie(ADMIN_COOKIE, token, max_age=settings.admin_session_minutes * 60,
+                        httponly=True, secure=settings.frontend_origin.startswith('https://'),
+                        samesite='strict', path=settings.api_prefix + '/admin')
+    response.headers['Cache-Control'] = 'no-store'
+
+
+@router.delete('/session', status_code=204)
+def delete_admin_session(request: Request, response: Response):
+    check_admin_origin(request)
+    response.delete_cookie(ADMIN_COOKIE, path=settings.api_prefix + '/admin')
 
 
 @router.get('/summary', dependencies=[Depends(require_admin)])

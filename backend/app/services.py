@@ -17,13 +17,18 @@ def currency(value: Decimal) -> Decimal:
 
 class OrderService:
     @staticmethod
-    def _quote_lines(db: Session, customer: Customer | None, lines: list[tuple[int, int]], promo_code: str | None, bonus_amount: Decimal, gift_only: bool = False) -> dict:
+    def _quote_lines(db: Session, customer: Customer | None, lines: list[tuple[int, int]], promo_code: str | None, bonus_amount: Decimal, gift_only: bool = False, lock: bool = False) -> dict:
         quantities = Counter()
         for variant_id, quantity in lines:
             quantities[variant_id] += quantity
-        variants = list(db.scalars(select(ProductVariant).options(selectinload(ProductVariant.product)).where(ProductVariant.id.in_(quantities))).all())
+        query = select(ProductVariant).options(selectinload(ProductVariant.product)).where(ProductVariant.id.in_(quantities)).order_by(ProductVariant.id)
+        if lock:
+            query = query.with_for_update().execution_options(populate_existing=True)
+        variants = list(db.scalars(query).all())
         by_id = {variant.id: variant for variant in variants}
         if len(by_id) != len(quantities):
+            raise ValueError('variant_not_found')
+        if any(not variant.product.active for variant in variants):
             raise ValueError('variant_not_found')
         if gift_only and any(variant.delivery_type != 'gift_card' for variant in variants):
             raise ValueError('only_gift_cards_allowed')
@@ -35,7 +40,10 @@ class OrderService:
         code = promo_code.strip().upper() if promo_code else None
         discount = Decimal('0.00')
         if code:
-            promo = db.scalar(select(PromoCode).where(PromoCode.code == code))
+            promo_query = select(PromoCode).where(PromoCode.code == code)
+            if lock:
+                promo_query = promo_query.with_for_update().execution_options(populate_existing=True)
+            promo = db.scalar(promo_query)
             now = datetime.now(timezone.utc).replace(tzinfo=None)
             invalid = not promo or not promo.active or (promo.starts_at and promo.starts_at > now) or (promo.ends_at and promo.ends_at < now)
             if invalid: raise ValueError('promo_not_available')
@@ -81,16 +89,33 @@ class OrderService:
 
     @staticmethod
     def create(db: Session, customer: Customer, variant_id: int, quantity: int = 1, promo_code: str | None = None, bonus_amount: Decimal = Decimal('0.00')) -> Order:
-        return OrderService._create_from_quote(db, customer, OrderService.quote(db, customer, variant_id, quantity, promo_code, bonus_amount))
+        db.refresh(customer, with_for_update=True)
+        return OrderService._create_from_quote(db, customer, OrderService._quote_lines(db, customer, [(variant_id, quantity)], promo_code, bonus_amount, lock=True))
 
     @staticmethod
     def create_gift_cart(db: Session, customer: Customer, lines: list[tuple[int, int]], promo_code: str | None = None, bonus_amount: Decimal = Decimal('0.00')) -> Order:
-        return OrderService._create_from_quote(db, customer, OrderService.quote_gift_cart(db, customer, lines, promo_code, bonus_amount))
+        db.refresh(customer, with_for_update=True)
+        return OrderService._create_from_quote(db, customer, OrderService._quote_lines(db, customer, lines, promo_code, bonus_amount, gift_only=True, lock=True))
 
     @staticmethod
     def set_status(db: Session, order: Order, status: str) -> Order:
         allowed = {'awaiting_payment', 'paid', 'in_progress', 'completed', 'cancelled', 'refunded'}
         if status not in allowed: raise ValueError('invalid_status')
+        # Use the same lock order as checkout: customer, order, variants, promo.
+        db.refresh(order.customer, attribute_names=['bonus_balance'], with_for_update=True)
+        db.refresh(order, attribute_names=['status'], with_for_update=True)
+        if order.status == status:
+            return order
+        if order.status in {'cancelled', 'refunded'}:
+            raise ValueError('invalid_status_transition')
+        if order.status in {'paid', 'in_progress', 'completed'} and status == 'awaiting_payment':
+            raise ValueError('invalid_status_transition')
+        variant_ids = sorted({item.variant_id for item in order.items if item.variant_id is not None})
+        list(db.scalars(select(ProductVariant).where(ProductVariant.id.in_(variant_ids)).order_by(ProductVariant.id)
+                        .with_for_update().execution_options(populate_existing=True)))
+        if order.promo_code:
+            db.scalar(select(PromoCode).where(PromoCode.code == order.promo_code).with_for_update()
+                      .execution_options(populate_existing=True))
         was_paid = order.status in {'paid', 'in_progress', 'completed'}; will_be_paid = status in {'paid', 'in_progress', 'completed'}
         if not was_paid and will_be_paid and order.bonus_earned_amount:
             order.customer.bonus_balance = currency(Decimal(order.customer.bonus_balance) + Decimal(order.bonus_earned_amount))

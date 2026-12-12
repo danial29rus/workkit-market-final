@@ -4,6 +4,10 @@
 
 {$SITE_ADDRESS:http://localhost} {
     encode zstd gzip
+    log
+    request_body {
+        max_size 64KB
+    }
 
     @backend path /api/* /docs* /openapi.json /health
     reverse_proxy @backend backend:8000
@@ -15,5 +19,6 @@
         X-Content-Type-Options "nosniff"
         X-Frame-Options "SAMEORIGIN"
         Referrer-Policy "strict-origin-when-cross-origin"
+        Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' https: data:; connect-src 'self'; font-src 'self' data: https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'"
     }
 }

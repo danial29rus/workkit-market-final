@@ -39,7 +39,7 @@ def _session(customer: Customer, registration_bonus: Decimal | None = None) -> d
 
 def _award_registration_bonus(db: Session, customer: Customer) -> Decimal | None:
     """Award a random welcome bonus exactly once, after the account becomes usable."""
-    if customer.registration_bonus_awarded:
+    if customer.registration_bonus_awarded or not settings.email_verification_active or not customer.email_verified:
         return None
     amount = Decimal(secrets.randbelow(90) + 10)
     customer.registration_bonus_awarded = True
@@ -72,7 +72,7 @@ def _pending(customer: Customer, retry_after: int) -> dict:
 def register(payload: RegisterIn, tasks: BackgroundTasks, db: Session = Depends(get_db)):
     customer = CustomerDAO.by_email(db, payload.email)
     # An address that never finished verification may be registered again.
-    if customer and customer.password_hash and customer.email_verified:
+    if customer and customer.password_hash and (customer.email_verified or not settings.email_verification_active):
         raise HTTPException(409, 'email_already_registered')
     if customer:
         customer.full_name = payload.full_name.strip()

@@ -1,4 +1,5 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field, model_validator
 
 class Settings(BaseSettings):
     app_name: str = 'WorkKit Studio API'
@@ -8,6 +9,17 @@ class Settings(BaseSettings):
     admin_token: str = 'change-me-in-production'
     jwt_secret: str = 'change-this-long-random-secret-in-production'
     access_token_minutes: int = 720
+    admin_session_minutes: int = Field(default=60, ge=5, le=480)
+
+    @model_validator(mode='after')
+    def validate_secrets(self):
+        for name in ('admin_token', 'jwt_secret'):
+            value = getattr(self, name)
+            if len(value.encode()) < 32 or value.lower().startswith(('change', 'replace')):
+                raise ValueError(f'{name} must be a random secret of at least 32 bytes')
+        if self.admin_token == self.jwt_secret:
+            raise ValueError('ADMIN_TOKEN and JWT_SECRET must be different')
+        return self
 
     # Mulen Pay (https://docs.mulenpay.com). Payments are disabled while the keys are empty.
     mulenpay_base_url: str = 'https://api.mulenpay.com/api'

@@ -11,8 +11,8 @@ const statuses=Object.keys(statusLabels)
 type Tab='overview'|'orders'|'support'|'users'|'products'|'promotions'|'settings'
 
 export default function Admin(){
-  const[authorized,setAuthorized]=useState(!!adminSession.token())
-  const[token,setToken]=useState(adminSession.token())
+  const[authorized,setAuthorized]=useState(false)
+  const[token,setToken]=useState('')
   const[tab,setTab]=useState<Tab>('overview')
   const[summary,setSummary]=useState<AdminSummary|null>(null)
   const[orders,setOrders]=useState<Order[]>([])
@@ -39,9 +39,14 @@ export default function Admin(){
     try{const[s,o,t,u,p,c,pr]=await Promise.all([api.admin.summary(),api.admin.orders(),api.admin.tickets(),api.admin.users(),api.admin.products(),api.admin.siteConfig(),api.admin.promotions()]);setSummary(s);setOrders(o);setTickets(t);setUsers(u);setProducts(p);setConfig(c);setPromotions(pr);setAuthorized(true)}
     catch(e:any){setError(e.message||'Не удалось открыть админку');if(e?.code==='invalid_admin_token')setAuthorized(false)}
   }
-  useEffect(()=>{if(authorized)load()},[])
-  async function login(e:FormEvent){e.preventDefault();adminSession.save(token);await load()}
-  function logout(){adminSession.logout();setAuthorized(false);setToken('')}
+  useEffect(()=>{
+    const expired=()=>setAuthorized(false)
+    window.addEventListener('workkit-admin-expired',expired)
+    api.admin.summary().then(()=>load()).catch(()=>{})
+    return ()=>window.removeEventListener('workkit-admin-expired',expired)
+  },[])
+  async function login(e:FormEvent){e.preventDefault();setBusy(true);setError('');try{await adminSession.login(token);setToken('');await load()}catch(e:any){setError(e.message||'Не удалось войти')}finally{setBusy(false)}}
+  async function logout(){try{await adminSession.logout();setAuthorized(false);setToken('');setOrders([]);setTickets([]);setUsers([]);setConfig(null)}catch(e:any){setError(e.message||'Не удалось выйти')}}
   const filteredOrders=useMemo(()=>orders.filter(o=>{
     const search=(o.public_id+' '+o.customer_email+' '+(o.customer_name||'')+' '+o.items.map(i=>`${i.title} ${i.variant}`).join(' ')).toLowerCase()
     const date=o.created_at.slice(0,10)
@@ -70,7 +75,7 @@ export default function Admin(){
     setConfig({...config,...presets[mode]})
   }
 
-  if(!authorized)return <div className="container page adminLogin"><form className="authCard" onSubmit={login}><span className="eyebrow">ADMIN</span><h1>Панель управления</h1><p>Введите <code>ADMIN_TOKEN</code> из backend `.env`. Токен сохраняется только в этом браузере.</p><label>Admin token<input type="password" value={token} onChange={e=>setToken(e.target.value)} placeholder="••••••••••••"/></label>{error&&<div className="formError">{error}</div>}<button className="primary wide">Войти</button></form></div>
+  if(!authorized)return <div className="container page adminLogin"><form className="authCard" onSubmit={login}><span className="eyebrow">ADMIN</span><h1>Панель управления</h1><p>Введите <code>ADMIN_TOKEN</code> из backend `.env`. Сессия действует ограниченное время.</p><label>Admin token<input type="password" value={token} onChange={e=>setToken(e.target.value)} placeholder="••••••••••••"/></label>{error&&<div className="formError">{error}</div>}<button className="primary wide" disabled={busy}>{busy?'Входим…':'Войти'}</button></form></div>
 
   return <div className="adminShell">
     <aside className="adminSide"><div className="adminBrand"><span className="mark small">W</span><div><b>Admin</b><span>WorkKit v3</span></div></div><nav><button className={tab==='overview'?'active':''} onClick={()=>setTab('overview')}><BarChart3/>Обзор</button><button className={tab==='orders'?'active':''} onClick={()=>setTab('orders')}><ClipboardList/>Заказы</button><button className={tab==='support'?'active':''} onClick={()=>setTab('support')}><MessageCircle/>Поддержка{tickets.filter(x=>!['resolved','closed'].includes(x.status)).length>0&&<small>{tickets.filter(x=>!['resolved','closed'].includes(x.status)).length}</small>}</button><button className={tab==='users'?'active':''} onClick={()=>setTab('users')}><UsersRound/>Пользователи</button><button className={tab==='products'?'active':''} onClick={()=>setTab('products')}><Box/>Предложения</button><button className={tab==='promotions'?'active':''} onClick={()=>setTab('promotions')}><Tag/>Промокоды</button><button className={tab==='settings'?'active':''} onClick={()=>setTab('settings')}><Settings2/>Вид сайта</button></nav><button className="adminLogout" onClick={logout}><LogOut/>Выйти</button></aside>

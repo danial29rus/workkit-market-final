@@ -23,6 +23,10 @@ const MESSAGES: Record<string, string> = {
   provider_not_configured: 'Онлайн-оплата временно недоступна. Заказ сохранён в кабинете.',
   payment_provider_error: 'Платёжная система не ответила. Попробуйте ещё раз через минуту.',
   invalid_admin_token: 'Неверный токен администратора.',
+  too_many_requests: 'Слишком много запросов. Подождите и попробуйте снова.',
+  invalid_origin: 'Адрес сайта не совпадает с настройкой сервера. Проверьте FRONTEND_ORIGIN.',
+  request_too_large: 'Слишком большой запрос.',
+  invalid_status_transition: 'Этот переход статуса недоступен. Для повторной покупки создайте новый заказ.',
 }
 
 export class ApiError extends Error {
