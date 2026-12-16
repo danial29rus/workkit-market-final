@@ -39,7 +39,7 @@ def _session(customer: Customer, registration_bonus: Decimal | None = None) -> d
 
 def _award_registration_bonus(db: Session, customer: Customer) -> Decimal | None:
     """Award a random welcome bonus exactly once, after the account becomes usable."""
-    if customer.registration_bonus_awarded or not settings.email_verification_active or not customer.email_verified:
+    if customer.registration_bonus_awarded or not customer.email_verified:
         return None
     amount = Decimal(secrets.randbelow(90) + 10)
     customer.registration_bonus_awarded = True

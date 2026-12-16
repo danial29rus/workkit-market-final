@@ -20,7 +20,8 @@ from app.config import Settings, settings
 from app.db import Base, get_db
 from app.http_security import RateLimiter
 from app.main import app
-from app.models import Category, Customer, Product, ProductVariant
+from app.models import BonusTransaction, Category, Customer, Product, ProductVariant
+from app.routers.auth import _award_registration_bonus, _code_hash, _now
 from app.routers.admin import ADMIN_COOKIE, admin_signing_key
 from app.security import create_access_token, hash_password, verify_password
 from app.services import OrderService
@@ -191,10 +192,41 @@ class SecurityTests(unittest.TestCase):
         self.assertEqual(response.status_code, 409)
         self.assertTrue(verify_password('original-password', self.customer.password_hash))
 
-    def test_registration_without_verification_does_not_award_money(self):
+    def test_registration_without_email_verification_awards_bonus_once(self):
         response = self.client.post('/api/auth/register', json={'full_name': 'New Customer', 'email': 'new@example.com', 'password': 'new-password'})
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(Decimal(response.json()['user']['bonus_balance']), 0)
+        amount = Decimal(response.json()['registration_bonus'])
+        self.assertGreaterEqual(amount, 10)
+        self.assertLessEqual(amount, 99)
+        self.assertEqual(Decimal(response.json()['user']['bonus_balance']), amount)
+        customer = self.db.get(Customer, response.json()['user']['id'])
+        self.assertTrue(customer.registration_bonus_awarded)
+        self.assertIsNone(_award_registration_bonus(self.db, customer))
+        self.db.commit()
+        login = self.client.post('/api/auth/login', json={'email': customer.email, 'password': 'new-password'})
+        self.assertEqual(login.status_code, 200)
+        self.assertEqual(Decimal(login.json()['user']['bonus_balance']), amount)
+        self.assertEqual(self.db.query(BonusTransaction).filter_by(customer_id=customer.id, kind='registration').count(), 1)
+
+    def test_registration_with_email_verification_awards_bonus_after_code(self):
+        with patch.object(settings, 'email_verification_enabled', True), patch.object(settings, 'smtp_host', 'smtp.example.com'), patch('app.routers.auth.send_mail'):
+            response = self.client.post('/api/auth/register', json={'full_name': 'New Customer', 'email': 'new@example.com', 'password': 'new-password'})
+            self.assertEqual(response.status_code, 200)
+            self.assertTrue(response.json()['verification_required'])
+            customer = self.db.query(Customer).filter_by(email='new@example.com').one()
+            self.assertEqual(customer.bonus_balance, 0)
+            self.assertFalse(customer.registration_bonus_awarded)
+            customer.verify_code_hash = _code_hash(customer.email, '123456')
+            customer.verify_expires_at = _now() + timedelta(minutes=5)
+            self.db.commit()
+            response = self.client.post('/api/auth/verify-email', json={'email': customer.email, 'code': '123456'})
+            self.assertEqual(response.status_code, 200)
+            amount = Decimal(response.json()['registration_bonus'])
+            self.assertGreaterEqual(amount, 10)
+            self.assertLessEqual(amount, 99)
+            self.assertEqual(Decimal(response.json()['user']['bonus_balance']), amount)
+            self.assertEqual(self.client.post('/api/auth/verify-email', json={'email': customer.email, 'code': '123456'}).status_code, 400)
+            self.assertEqual(self.db.query(BonusTransaction).filter_by(customer_id=customer.id, kind='registration').count(), 1)
 
     def test_hidden_product_cannot_be_ordered(self):
         self.variant.product.active = False
